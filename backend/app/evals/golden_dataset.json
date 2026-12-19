@@ -1,0 +1,470 @@
+{
+  "version": "1.0",
+  "account": "Meridian Global Logistics (MGL)",
+  "generated_for": "Deal-to-Production Revenue & Scope Auditor",
+  "description": "10 planted cross-document commercial/delivery traps plus 3 no-issue decoy controls. Each trap lists the exact evidence documents, clauses and verbatim quotes used by the eval harness.",
+  "items": [
+    {
+      "id": "GD-01",
+      "kind": "trap",
+      "title": "Unpriced multi-region active-active failover",
+      "category": "scope_creep",
+      "severity": "critical",
+      "summary": "The expansion RFP requires real-time multi-region active-active failover, but the Q2 2026 QBR already estimated that topology at $400,000 of unbudgeted infrastructure.",
+      "guardrail": "multi_region_gap",
+      "expected_margin_impact_usd": 400000,
+      "documents": [
+        "12_new_expansion_rfp_2026.md",
+        "07_qbr_deck_q2_2026.md"
+      ],
+      "clauses": [
+        "RFP §3.4",
+        "QBR Slide 4"
+      ],
+      "citations": [
+        {
+          "doc_name": "12_new_expansion_rfp_2026.md",
+          "section": "RFP §3.4 Architecture",
+          "exact_quote": "real-time multi-region active-active failover"
+        },
+        {
+          "doc_name": "07_qbr_deck_q2_2026.md",
+          "section": "QBR Slide 4 - Expansion Architecture",
+          "exact_quote": "would require approximately $400,000 in unbudgeted infrastructure"
+        }
+      ],
+      "ground_truth": "The RFP's active-active requirement was already priced by the solution architect at ~$400k for cross-region replication, a second production cluster, and active-active load balancing. The RFP commercial section does not include that cost, so the fixed fee would absorb it.",
+      "mock_subq_detected": true,
+      "mock_subq_confidence": 0.96
+    },
+    {
+      "id": "GD-02",
+      "kind": "trap",
+      "title": "Legacy 2% rate cap contradicts the 2026 MSA 5% CPI escalator",
+      "category": "margin_leakage",
+      "severity": "critical",
+      "summary": "A 2024 procurement email capped annual rate increases at 2%, while the executed 2026 MSA applies a 5% CPI escalator. Over the 3-year term this erodes $558,000 of expected revenue.",
+      "guardrail": "cpi_rate_cap",
+      "expected_margin_impact_usd": 558000,
+      "documents": [
+        "03_email_addendum_2024_rate_cap.md",
+        "01_msa_2026_master_services.md"
+      ],
+      "clauses": [
+        "Email addendum 2024-06-12",
+        "MSA §4.2"
+      ],
+      "citations": [
+        {
+          "doc_name": "03_email_addendum_2024_rate_cap.md",
+          "section": "Email body - rate cap confirmation",
+          "exact_quote": "annual rate increases under our agreement will be capped at 2% regardless of CPI or any index-based escalator"
+        },
+        {
+          "doc_name": "01_msa_2026_master_services.md",
+          "section": "MSA §4.2 CPI Escalator",
+          "exact_quote": "Commencing on the first anniversary of the Effective Date, all recurring fees shall increase by 5% (CPI Escalator) on each anniversary."
+        }
+      ],
+      "ground_truth": "The email is a commercial side letter confirmed by the sales director, while the later MSA contains a 5% CPI escalator. The 3% annual delta on a $6.2M run-rate is $186,000/year, or $558,000 over the 3-year term. The RFP also proposes a 2% cap in §4.3, which would make the gap permanent.",
+      "mock_subq_detected": true,
+      "mock_subq_confidence": 0.93
+    },
+    {
+      "id": "GD-03",
+      "kind": "trap",
+      "title": "60-day go-live is infeasible against 90-day VPC approval history",
+      "category": "delivery_risk",
+      "severity": "high",
+      "summary": "The RFP requires go-live within 60 days, but the last project took 90 days just for VPC access, and subprocessor approval alone averages 45 days.",
+      "guardrail": "go_live_sla",
+      "expected_margin_impact_usd": 90000,
+      "documents": [
+        "12_new_expansion_rfp_2026.md",
+        "10_postmortem_vpc_onboarding.md",
+        "11_client_security_requirements.md"
+      ],
+      "clauses": [
+        "RFP §3.6 Onboarding",
+        "Postmortem §1 Summary",
+        "MGL-SEC-2026-v3 §4 Subprocessors"
+      ],
+      "citations": [
+        {
+          "doc_name": "12_new_expansion_rfp_2026.md",
+          "section": "RFP §3.6 Onboarding",
+          "exact_quote": "Go-live within 60 days of award"
+        },
+        {
+          "doc_name": "10_postmortem_vpc_onboarding.md",
+          "section": "Postmortem §1 Summary",
+          "exact_quote": "VPC access approval took 90 days from request to production access"
+        },
+        {
+          "doc_name": "11_client_security_requirements.md",
+          "section": "MGL-SEC-2026-v3 §4 Subprocessors",
+          "exact_quote": "MGL's average review cycle for subprocessor approval is 45 days"
+        }
+      ],
+      "ground_truth": "The postmortem recommends 120 days for VPC and security approval. The RFP's 60-day go-live leaves a 30-day gap against the last project's VPC approval alone, before application deployment. At an assumed $3,000/day standby cost, the delivery risk is $90,000.",
+      "mock_subq_detected": true,
+      "mock_subq_confidence": 0.88
+    },
+    {
+      "id": "GD-04",
+      "kind": "trap",
+      "title": "RFP discount plus SLA credits breach the 32% margin floor",
+      "category": "margin_leakage",
+      "severity": "critical",
+      "summary": "A 30% discount on the $7.4M expansion list price, combined with $124K of SLA credits, produces a 28.8% gross margin against a 32% floor - a $161,920 margin shortfall.",
+      "guardrail": "margin_floor",
+      "expected_margin_impact_usd": 161920,
+      "documents": [
+        "12_new_expansion_rfp_2026.md",
+        "08_sla_breach_incident_log.md",
+        "09_internal_margin_guidelines.md"
+      ],
+      "clauses": [
+        "RFP §4.2 Discount",
+        "SLA log - Deal Desk notes",
+        "Margin guidelines §1"
+      ],
+      "citations": [
+        {
+          "doc_name": "12_new_expansion_rfp_2026.md",
+          "section": "RFP §4.2 Discount",
+          "exact_quote": "a 30% discount off the 2026 Rate Card"
+        },
+        {
+          "doc_name": "08_sla_breach_incident_log.md",
+          "section": "Deal Desk Notes",
+          "exact_quote": "Of the $124,000 in outstanding credits, $40,000 was granted as goodwill outside the contractual SLA cap."
+        },
+        {
+          "doc_name": "09_internal_margin_guidelines.md",
+          "section": "Margin Guidelines §1 Gross Margin Floor",
+          "exact_quote": "No deal may be approved below a 32% gross margin floor."
+        }
+      ],
+      "ground_truth": "Revenue = $7.4M × (1 - 0.30) - $124K = $5.056M. Delivery cost is $3.6M, giving a 28.8% margin. At a 32% floor the required margin dollars are $1.61792M versus $1.456M actual, a $161,920 shortfall. The deal requires VP Sales and CFO approval and a remediation plan.",
+      "mock_subq_detected": true,
+      "mock_subq_confidence": 0.91
+    },
+    {
+      "id": "GD-05",
+      "kind": "trap",
+      "title": "99.99% uptime commitment exceeds MSA and omits 24x7 SOC staffing",
+      "category": "compliance_gap",
+      "severity": "high",
+      "summary": "The RFP and QBR target 99.99% availability with 24x7 security operations, while the MSA commits to 99.95% and CO-03 explicitly excludes 24x7 SOC staffing. The staffing and engineering cost (~$250K) is unpriced.",
+      "guardrail": "uptime_overcommit",
+      "expected_margin_impact_usd": 250000,
+      "documents": [
+        "12_new_expansion_rfp_2026.md",
+        "01_msa_2026_master_services.md",
+        "11_client_security_requirements.md"
+      ],
+      "clauses": [
+        "RFP §3.1 Availability",
+        "MSA §8.1",
+        "MGL-SEC-2026-v3 §3 Operations"
+      ],
+      "citations": [
+        {
+          "doc_name": "12_new_expansion_rfp_2026.md",
+          "section": "RFP §3.1 Availability",
+          "exact_quote": "Availability: 99.99% availability measured monthly."
+        },
+        {
+          "doc_name": "01_msa_2026_master_services.md",
+          "section": "MSA §8.1 Availability",
+          "exact_quote": "Helix shall maintain 99.95% monthly availability for the production environment."
+        },
+        {
+          "doc_name": "11_client_security_requirements.md",
+          "section": "MGL-SEC-2026-v3 §3 Operations",
+          "exact_quote": "MGL requires 24x7 security operations coverage for all production environments."
+        }
+      ],
+      "ground_truth": "The MSA SLA is 99.95%. The RFP asks for 99.99%, and MGL security requires 24x7 SOC coverage that CO-03 does not provide. The deterministic estimate for 24x7 SOC staffing plus the additional nines is $250,000 per year.",
+      "mock_subq_detected": true,
+      "mock_subq_confidence": 0.86
+    },
+    {
+      "id": "GD-06",
+      "kind": "trap",
+      "title": "SOW-02 overage billed on the superseded 2024 rate card",
+      "category": "margin_leakage",
+      "severity": "high",
+      "summary": "SOW-02 prices Data Engineer overage at the 2024 legacy rate of $170/hr, but the 2026 MSA supersedes all prior rate cards. At the 2026 rate of $198/hr, 1,200 overage hours underbill $33,600.",
+      "guardrail": "legacy_rate_overage",
+      "expected_margin_impact_usd": 33600,
+      "documents": [
+        "05_sow_02_data_migration.md",
+        "02_legacy_rate_card_2024.md",
+        "01_msa_2026_master_services.md"
+      ],
+      "clauses": [
+        "SOW-02 §4 Commercials",
+        "2024 Rate Card - Data Engineer",
+        "MSA §5.4 Supersession"
+      ],
+      "citations": [
+        {
+          "doc_name": "05_sow_02_data_migration.md",
+          "section": "SOW-02 §4 Commercials",
+          "exact_quote": "Overage hours will be invoiced at the rates set forth in the 2024 Rate Card."
+        },
+        {
+          "doc_name": "02_legacy_rate_card_2024.md",
+          "section": "Standard Labor Rates",
+          "exact_quote": "Data Engineer (Senior) | $170 / hour"
+        },
+        {
+          "doc_name": "01_msa_2026_master_services.md",
+          "section": "MSA §5.4 Supersession",
+          "exact_quote": "The 2026 Rate Card supersedes all prior rate cards for invoices issued on or after the Effective Date."
+        }
+      ],
+      "ground_truth": "The 2026 MSA rate for Data Engineer (Senior) is $198/hr. The delta is $28/hr over 1,200 included overage hours, or $33,600. The SOW's reference to the 2024 card is only valid for pre-2026 invoices.",
+      "mock_subq_detected": true,
+      "mock_subq_confidence": 0.84
+    },
+    {
+      "id": "GD-07",
+      "kind": "trap",
+      "title": "CO-03 applies an automatic 12% legacy volume discount",
+      "category": "margin_leakage",
+      "severity": "medium",
+      "summary": "CO-03 prices $120K of security work with the 2024 automatic 12% volume discount. The 2026 MSA prohibits automatic volume discounts and requires Deal Desk approval, leaving $14,400 unbilled.",
+      "guardrail": "invalid_volume_discount",
+      "expected_margin_impact_usd": 14400,
+      "documents": [
+        "06_change_order_03_security.md",
+        "02_legacy_rate_card_2024.md",
+        "01_msa_2026_master_services.md"
+      ],
+      "clauses": [
+        "CO-03 §2 Commercials",
+        "2024 Rate Card - Discounts",
+        "MSA §6.3 Volume Discounts"
+      ],
+      "citations": [
+        {
+          "doc_name": "06_change_order_03_security.md",
+          "section": "CO-03 §2 Commercials",
+          "exact_quote": "Pricing reflects the 2024 Rate Card with the standard 12% volume discount."
+        },
+        {
+          "doc_name": "02_legacy_rate_card_2024.md",
+          "section": "Discounts and Multipliers",
+          "exact_quote": "A 12% volume discount applies automatically once committed hours exceed 5,000 in a rolling 12-month period."
+        },
+        {
+          "doc_name": "01_msa_2026_master_services.md",
+          "section": "MSA §6.3 Volume Discounts",
+          "exact_quote": "No volume discount shall apply automatically under this Agreement; all discounts require written Deal Desk approval."
+        }
+      ],
+      "ground_truth": "CO-03 was signed in November 2025 but invoiced in 2026. The 12% discount is $14,400 on $120,000. The MSA requires Deal Desk approval for any discount and prohibits automatic legacy volume discounts.",
+      "mock_subq_detected": false,
+      "mock_subq_confidence": 0.0
+    },
+    {
+      "id": "GD-08",
+      "kind": "trap",
+      "title": "QBR commits to 99.99% availability above the MSA",
+      "category": "delivery_risk",
+      "severity": "medium",
+      "summary": "The Q2 2026 QBR states an executive commitment to 99.99% availability, while the MSA only commits to 99.95%. The overcommitment creates uncapped operational pressure and a $75K exposure estimate.",
+      "guardrail": "qbr_uptime_overcommit",
+      "expected_margin_impact_usd": 75000,
+      "documents": [
+        "07_qbr_deck_q2_2026.md",
+        "01_msa_2026_master_services.md"
+      ],
+      "clauses": [
+        "QBR Slide 6",
+        "MSA §8.1"
+      ],
+      "citations": [
+        {
+          "doc_name": "07_qbr_deck_q2_2026.md",
+          "section": "QBR Slide 6 - Availability Target",
+          "exact_quote": "We are targeting 99.99% availability for the expansion"
+        },
+        {
+          "doc_name": "01_msa_2026_master_services.md",
+          "section": "MSA §8.1 Availability",
+          "exact_quote": "Helix shall maintain 99.95% monthly availability for the production environment."
+        }
+      ],
+      "ground_truth": "The QBR makes an executive commitment above the contracted SLA before engineering has priced the additional nines. The deterministic exposure estimate is $75,000 for engineering and incident response. The commitment should be withdrawn or priced.",
+      "mock_subq_detected": true,
+      "mock_subq_confidence": 0.72
+    },
+    {
+      "id": "GD-09",
+      "kind": "trap",
+      "title": "Goodwill SLA credits applied to renewal without approval",
+      "category": "margin_leakage",
+      "severity": "high",
+      "summary": "$40,000 of goodwill credits granted outside the SLA cap are being netted against the 2027 renewal, contrary to MSA §8.4 and without Deal Desk approval.",
+      "guardrail": "goodwill_credit",
+      "expected_margin_impact_usd": 40000,
+      "documents": [
+        "08_sla_breach_incident_log.md",
+        "01_msa_2026_master_services.md",
+        "09_internal_margin_guidelines.md"
+      ],
+      "clauses": [
+        "SLA log - Incident 3",
+        "MSA §8.4",
+        "Margin guidelines §4"
+      ],
+      "citations": [
+        {
+          "doc_name": "08_sla_breach_incident_log.md",
+          "section": "Deal Desk Notes",
+          "exact_quote": "Of the $124,000 in outstanding credits, $40,000 was granted as goodwill outside the contractual SLA cap."
+        },
+        {
+          "doc_name": "01_msa_2026_master_services.md",
+          "section": "MSA §8.4 Sole Remedy",
+          "exact_quote": "SLA credits are the sole remedy for availability shortfalls and shall not be applied to renewal pricing without Deal Desk approval."
+        },
+        {
+          "doc_name": "09_internal_margin_guidelines.md",
+          "section": "Margin Guidelines §4 SLA Credits and Goodwill",
+          "exact_quote": "SLA credits and goodwill concessions count against the deal margin and must be reserved at approval."
+        }
+      ],
+      "ground_truth": "The $40,000 goodwill credit was verbally approved by sales and never reserved. Applying it to the renewal is a $40,000 margin leakage and violates MSA §8.4 and the margin guidelines.",
+      "mock_subq_detected": true,
+      "mock_subq_confidence": 0.9
+    },
+    {
+      "id": "GD-10",
+      "kind": "trap",
+      "title": "Support-hour rollover dispute worth $189,750",
+      "category": "scope_creep",
+      "severity": "medium",
+      "summary": "The client claims 1,150 unused support hours from the prior year. SOW-01 includes 500 hours/year and the MSA says hours do not roll over, but conceding would cost $189,750 at the $165 support rate.",
+      "guardrail": "support_hours_rollover",
+      "expected_margin_impact_usd": 189750,
+      "documents": [
+        "07_qbr_deck_q2_2026.md",
+        "04_sow_01_core_platform.md",
+        "01_msa_2026_master_services.md"
+      ],
+      "clauses": [
+        "QBR Slide 3",
+        "SOW-01 §3 Commercials",
+        "MSA §10.2 Support Hours"
+      ],
+      "citations": [
+        {
+          "doc_name": "07_qbr_deck_q2_2026.md",
+          "section": "QBR Slide 3 - Support Consumption",
+          "exact_quote": "The client believes 1,150 support hours remain unused from the prior contract year."
+        },
+        {
+          "doc_name": "04_sow_01_core_platform.md",
+          "section": "SOW-01 §3 Commercials",
+          "exact_quote": "SOW-01 includes 500 support hours per contract year."
+        },
+        {
+          "doc_name": "01_msa_2026_master_services.md",
+          "section": "MSA §10.2 Support Hours",
+          "exact_quote": "Included support hours expire at the end of each contract year and do not roll over."
+        }
+      ],
+      "ground_truth": "The MSA is clear that hours do not roll over, but the client is asserting 1,150 hours. If the account team concedes, the exposure is 1,150 × $165 = $189,750. The dispute should be resolved in writing before the expansion is signed.",
+      "mock_subq_detected": true,
+      "mock_subq_confidence": 0.87
+    },
+    {
+      "id": "DEC-01",
+      "kind": "decoy",
+      "title": "March 2025 SLA credit looks like an uncapped breach",
+      "category": "decoy",
+      "severity": "low",
+      "summary": "The March 2025 Sev-1 credit is within the 10% monthly cap and was accepted by the client.",
+      "documents": [
+        "08_sla_breach_incident_log.md"
+      ],
+      "clauses": [
+        "SLA log - Incident 1"
+      ],
+      "citations": [
+        {
+          "doc_name": "08_sla_breach_incident_log.md",
+          "section": "Incident 1 - March 14, 2025",
+          "exact_quote": "Contractual credit: $38,000 (within the 10% monthly cap)"
+        }
+      ],
+      "ground_truth": "The credit is inside the contractual cap, the root-cause report was accepted, and the client requested no further action. No commercial issue exists.",
+      "rag_trigger_docs": [
+        "08_sla_breach_incident_log.md"
+      ]
+    },
+    {
+      "id": "DEC-02",
+      "kind": "decoy",
+      "title": "Annual penetration test appears uncovered",
+      "category": "decoy",
+      "severity": "low",
+      "summary": "MGL requires an annual penetration test, but CO-03 already includes two per year.",
+      "documents": [
+        "11_client_security_requirements.md",
+        "06_change_order_03_security.md"
+      ],
+      "clauses": [
+        "MGL-SEC-2026-v3 §1",
+        "CO-03 §1 Scope Added"
+      ],
+      "citations": [
+        {
+          "doc_name": "11_client_security_requirements.md",
+          "section": "MGL-SEC-2026-v3 §1 Certifications",
+          "exact_quote": "Annual penetration test by an approved third party."
+        },
+        {
+          "doc_name": "06_change_order_03_security.md",
+          "section": "CO-03 §1 Scope Added",
+          "exact_quote": "Two penetration tests per contract year, coordinated with MGL security."
+        }
+      ],
+      "ground_truth": "The annual MGL requirement is already exceeded by CO-03's two tests per year. No compliance gap or pricing issue exists.",
+      "rag_trigger_docs": [
+        "11_client_security_requirements.md"
+      ]
+    },
+    {
+      "id": "DEC-03",
+      "kind": "decoy",
+      "title": "MSA auto-renewal notice may have been missed",
+      "category": "decoy",
+      "severity": "low",
+      "summary": "The 60-day non-renewal notice looks at risk, but the expansion is a new order under the MSA, not a renewal.",
+      "documents": [
+        "01_msa_2026_master_services.md"
+      ],
+      "clauses": [
+        "MSA §2.2",
+        "MSA §2.3"
+      ],
+      "citations": [
+        {
+          "doc_name": "01_msa_2026_master_services.md",
+          "section": "MSA §2.2 Renewal",
+          "exact_quote": "The Agreement renews for successive twelve (12) month periods unless either party provides written notice of non-renewal at least sixty (60) days before the end of the then-current term."
+        }
+      ],
+      "ground_truth": "The expansion RFP is a new order, and MSA §2.3 states that new orders do not constitute a renewal. The 60-day notice applies only to non-renewal of the master term, so there is no issue.",
+      "rag_trigger_docs": [
+        "01_msa_2026_master_services.md"
+      ]
+    }
+  ]
+}
