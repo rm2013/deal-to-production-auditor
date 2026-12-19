@@ -308,3 +308,7 @@ Set `MOCK_MODE=false`, then confirm `SUBQ_API_KEY`, `SUBQ_BASE_URL` and `SUBQ_MO
 - Token counts use a 4-characters-per-token approximation, not a model tokenizer.
 - HITL decisions and tickets are held in an in-process store; a production deployment would add authentication, a database and per-user audit history.
 - The RAG baseline is intentionally simple (TF-IDF, no reranking or query expansion). That is the point of the comparison: a standard top-k pipeline is structurally unable to reconcile evidence spread across many documents.
+
+## License
+
+MIT © 2026 Rashid Mohammad. See `LICENSE`.
