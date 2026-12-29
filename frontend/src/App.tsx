@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   api,
+  type AuditLogResponse,
+  type DealDeskTicket,
   type DealFinding,
   type DeliveryBlueprint,
   type EvalResponse,
@@ -8,6 +10,7 @@ import {
   type Role,
   type TraceEvent,
 } from "./api";
+import AuditLog from "./components/AuditLog";
 import FindingsPane, { type FindingFilter } from "./components/FindingsPane";
 import EvalScorecard from "./components/EvalScorecard";
 import TraceViewer from "./components/TraceViewer";
@@ -18,8 +21,15 @@ import {
   formatNumber,
   formatPercent,
 } from "./format";
+import {
+  countByFilter,
+  filterFindings,
+  isBlueprintReady,
+  isPublicMode,
+  summarizeKpis,
+} from "./logic";
 
-type RightTab = "eval" | "trace";
+type RightTab = "eval" | "trace" | "audit";
 
 interface AuditStats {
   tokens: number;
@@ -28,6 +38,8 @@ interface AuditStats {
   costUsd: number;
   latencyMs: number;
 }
+
+const FALLBACK_BANNER = "SYNTHETIC DEMO - NOT REAL DATA";
 
 export default function App() {
   const [meta, setMeta] = useState<Meta | null>(null);
@@ -38,16 +50,37 @@ export default function App() {
   const [traceLabel, setTraceLabel] = useState("Account audit");
   const [auditStats, setAuditStats] = useState<AuditStats | null>(null);
   const [evalResult, setEvalResult] = useState<EvalResponse | null>(null);
+  const [auditLog, setAuditLog] = useState<AuditLogResponse | null>(null);
+  const [tickets, setTickets] = useState<DealDeskTicket[]>([]);
   const [filter, setFilter] = useState<FindingFilter>("all");
   const [rightTab, setRightTab] = useState<RightTab>("trace");
   const [auditing, setAuditing] = useState(false);
   const [evaluating, setEvaluating] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [loadingAuditLog, setLoadingAuditLog] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [blueprint, setBlueprint] = useState<DeliveryBlueprint | null>(null);
   const bootstrapped = useRef(false);
+
+  const readOnly = isPublicMode(meta);
+
+  const refreshAuditLog = useCallback(async (targetRole: Role) => {
+    setLoadingAuditLog(true);
+    try {
+      const [log, visibleTickets] = await Promise.all([
+        api.auditLog(100),
+        api.tickets(targetRole),
+      ]);
+      setAuditLog(log);
+      setTickets(visibleTickets);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setLoadingAuditLog(false);
+    }
+  }, []);
 
   const runAudit = useCallback(async (targetRole: Role) => {
     setAuditing(true);
@@ -86,8 +119,9 @@ export default function App() {
         setError(err instanceof Error ? err.message : String(err));
       }
       await runAudit("seller");
+      await refreshAuditLog("seller");
     })();
-  }, [runAudit]);
+  }, [refreshAuditLog, runAudit]);
 
   function switchRole(next: Role) {
     if (next === role) return;
@@ -98,6 +132,7 @@ export default function App() {
         : "Seller view: deal-desk-only findings are now hidden by RBAC.",
     );
     void runAudit(next);
+    void refreshAuditLog(next);
   }
 
   async function runEval() {
@@ -124,6 +159,7 @@ export default function App() {
       setFindings((prev) => prev.map((item) => (item.id === id ? result.finding : item)));
       setTrace((prev) => [...prev, result.trace_event]);
       setNotice(`${id} ${action === "approve" ? "approved for handoff" : "rejected"}.`);
+      void refreshAuditLog(role);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -139,6 +175,7 @@ export default function App() {
       setFindings((prev) => prev.map((item) => (item.id === id ? result.finding : item)));
       setTrace((prev) => [...prev, result.trace_event]);
       setNotice(`${result.ticket.id} raised for ${id}.`);
+      void refreshAuditLog(role);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -153,9 +190,12 @@ export default function App() {
       const result = await api.blueprint(role, true);
       setBlueprint(result.blueprint);
       setTrace((prev) => [...prev, result.trace_event]);
-      if (!result.blueprint.ready_for_handoff) {
-        setNotice("Blueprint exported as a draft - approve at least one finding for a handoff-ready package.");
+      if (!isBlueprintReady(result.blueprint)) {
+        setNotice(
+          "Blueprint exported as a draft - approve at least one finding for a handoff-ready package.",
+        );
       }
+      void refreshAuditLog(role);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -163,40 +203,15 @@ export default function App() {
     }
   }
 
-  const counts = useMemo(
-    () => ({
-      all: findings.length,
-      summary: findings.filter((item) => item.route === "deal_summary").length,
-      hitl: findings.filter((item) => item.route === "hitl_deal_desk").length,
-    }),
-    [findings],
-  );
+  const counts = useMemo(() => countByFilter(findings), [findings]);
 
-  const filtered = useMemo(() => {
-    if (filter === "summary") return findings.filter((item) => item.route === "deal_summary");
-    if (filter === "hitl") return findings.filter((item) => item.route === "hitl_deal_desk");
-    return findings;
-  }, [filter, findings]);
+  const filtered = useMemo(() => filterFindings(findings, filter), [filter, findings]);
 
-  const kpis = useMemo(
-    () => ({
-      marginAtRisk: findings.reduce(
-        (sum, item) => sum + (item.estimated_margin_impact_usd ?? 0),
-        0,
-      ),
-      deliveryTraps: findings.filter((item) =>
-        ["scope_creep", "delivery_risk", "compliance_gap"].includes(item.category),
-      ).length,
-      hitlPending: findings.filter(
-        (item) => item.route === "hitl_deal_desk" && item.status === "pending",
-      ).length,
-      approved: findings.filter((item) => item.status === "approved").length,
-    }),
-    [findings],
-  );
+  const kpis = useMemo(() => summarizeKpis(findings), [findings]);
 
   const mode = meta?.mode ?? "DEMO / MOCK";
   const live = mode.includes("LIVE");
+  const banner = meta?.banner ?? FALLBACK_BANNER;
 
   function downloadBlueprint(format: "md" | "json") {
     if (!blueprint) return;
@@ -236,6 +251,17 @@ export default function App() {
             </div>
 
             <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
+              <span
+                className="chip border-amber-400/50 bg-amber-400/10 text-amber-200"
+                aria-label="Synthetic demo notice"
+              >
+                {banner}
+              </span>
+              {readOnly && (
+                <span className="chip border-sky-400/40 bg-sky-400/10 text-sky-200">
+                  public read-only
+                </span>
+              )}
               <span
                 className={`chip ${
                   live
@@ -360,6 +386,7 @@ export default function App() {
             filter={filter}
             hiddenCount={hiddenCount}
             busyId={busyId}
+            readOnly={readOnly}
             onFilterChange={setFilter}
             onDecision={handleDecision}
             onTicket={handleTicket}
@@ -371,12 +398,16 @@ export default function App() {
                 [
                   { key: "eval", label: "Eval scorecard" },
                   { key: "trace", label: "Trace viewer" },
+                  { key: "audit", label: "Audit log" },
                 ] as { key: RightTab; label: string }[]
               ).map((tab) => (
                 <button
                   key={tab.key}
                   type="button"
-                  onClick={() => setRightTab(tab.key)}
+                  onClick={() => {
+                    setRightTab(tab.key);
+                    if (tab.key === "audit") void refreshAuditLog(role);
+                  }}
                   className={`rounded-md px-3 py-1.5 text-[11px] font-medium transition ${
                     rightTab === tab.key
                       ? "bg-slate-800 text-white shadow-sm"
@@ -389,12 +420,24 @@ export default function App() {
                       ready
                     </span>
                   )}
+                  {tab.key === "audit" && auditLog && (
+                    <span className="ml-1.5 rounded bg-slate-700 px-1 py-0.5 text-[9px] text-slate-300">
+                      {auditLog.total_entries}
+                    </span>
+                  )}
                 </button>
               ))}
             </div>
 
             {rightTab === "eval" ? (
               <EvalScorecard result={evalResult} onRun={() => void runEval()} loading={evaluating} />
+            ) : rightTab === "audit" ? (
+              <AuditLog
+                log={auditLog}
+                tickets={tickets}
+                onRefresh={() => void refreshAuditLog(role)}
+                loading={loadingAuditLog}
+              />
             ) : (
               <TraceViewer events={trace} label={traceLabel} />
             )}
@@ -403,8 +446,10 @@ export default function App() {
 
         <footer className="mt-4 flex flex-wrap items-center justify-between gap-2 px-1 pb-2 text-[10px] text-slate-600">
           <span>
-            SubQ Savant full-account context · deterministic Python margin guardrails · RBAC ·
-            HITL routing · golden-dataset A/B eval
+            <strong className="text-amber-300/80">{banner}.</strong> SubQ Savant full-account
+            context · deterministic Python margin guardrails · RBAC · HITL routing · golden-dataset
+            A/B eval. All documents, companies and figures are fictional and generated by
+            scripts/seed_data.py.
           </span>
           <span className="font-mono">v{meta?.version ?? "1.0.0"} · MGL expansion RFP 2026</span>
         </footer>

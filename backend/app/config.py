@@ -10,7 +10,23 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
-load_dotenv(BACKEND_DIR / ".env")
+ROOT = Path(__file__).resolve().parents[2]
+# Root .env is the canonical deployment/LAN file; backend/.env is kept for
+# backwards compatibility with the original local demo setup.
+load_dotenv(ROOT / ".env", override=False)
+load_dotenv(BACKEND_DIR / ".env", override=False)
+
+SEED_CLOCK = "2026-02-14T09:00:00Z"
+ACCOUNT_NAME = "Meridian Global Logistics (MGL)"
+HITL_CONFIDENCE_THRESHOLD = 0.80
+HITL_MARGIN_IMPACT_THRESHOLD_USD = 100_000.0
+NIGHTLY_RESET_SCHEDULE = "0 3 * * *"
+PUBLIC_MODE_REVIEW_MESSAGE = (
+    "Public read-only demo: visitor review actions are disabled and do not change shared state."
+)
+PUBLIC_MODE_TICKET_MESSAGE = (
+    "Public read-only demo: visitor ticket actions are disabled and do not change shared state."
+)
 
 
 def _as_bool(value: str | None, default: bool) -> bool:
@@ -130,5 +146,105 @@ def vault_dir() -> Path:
     return BACKEND_DIR / "data" / "account_vault"
 
 
+def data_dir() -> Path:
+    return BACKEND_DIR / "data"
+
+
 def golden_dataset_path() -> Path:
     return Path(__file__).resolve().parent / "evals" / "golden_dataset.json"
+
+
+def frontend_dist() -> Path:
+    return ROOT / "frontend" / "dist"
+
+
+def frontend_public_dir() -> Path:
+    """Committed static metadata files (robots, sitemap, favicon).
+
+    Kept under backend/app/static so they are always present in the Python
+    function bundle; Vite also uses this directory as its publicDir.
+    """
+    return BACKEND_DIR / "app" / "static"
+
+
+def public_mode() -> bool:
+    """Whether visitor actions are read-only.
+
+    Explicit PUBLIC_MODE=1/0 wins. Otherwise Vercel deployments (VERCEL is set
+    by the platform) default to public read-only mode, while local/Docker runs
+    stay interactive.
+    """
+    raw = os.getenv("PUBLIC_MODE")
+    if raw is not None and raw.strip() != "":
+        return raw.strip().lower() in {"1", "true", "yes", "on"}
+    return bool(os.getenv("VERCEL"))
+
+
+def runtime_dir() -> Path:
+    """Writable runtime state directory.
+
+    Local runs write into backend/data/runtime (gitignored). Serverless
+    deployments get an ephemeral /tmp directory by default so the app never
+    writes into the read-only function bundle.
+    """
+    raw = os.getenv("RUNTIME_DIR")
+    if raw and raw.strip():
+        return Path(raw)
+    if os.getenv("VERCEL"):
+        return Path("/tmp/deal-to-production-auditor")
+    return data_dir() / "runtime"
+
+
+def audit_log_path() -> Path:
+    raw = os.getenv("AUDIT_LOG_PATH")
+    return Path(raw) if raw and raw.strip() else runtime_dir() / "audit_log.jsonl"
+
+
+def audit_seed_path() -> Path:
+    """Committed, read-only system-generated audit baseline.
+
+    Runtime audit entries (if any) take precedence. When the runtime log is
+    empty or absent - as on Vercel, where /tmp is ephemeral - the UI displays
+    this seed instead.
+    """
+    raw = os.getenv("AUDIT_SEED_PATH")
+    return Path(raw) if raw and raw.strip() else data_dir() / "audit_seed.jsonl"
+
+
+def decisions_path() -> Path:
+    raw = os.getenv("DECISIONS_PATH")
+    return Path(raw) if raw and raw.strip() else runtime_dir() / "decisions.json"
+
+
+def tickets_path() -> Path:
+    raw = os.getenv("TICKETS_PATH")
+    return Path(raw) if raw and raw.strip() else runtime_dir() / "tickets.json"
+
+
+def nightly_reset_marker_path() -> Path:
+    raw = os.getenv("NIGHTLY_RESET_MARKER_PATH")
+    return Path(raw) if raw and raw.strip() else runtime_dir() / "nightly_reset.json"
+
+
+def nightly_reset_schedule() -> str:
+    return NIGHTLY_RESET_SCHEDULE
+
+
+def cron_secret() -> str:
+    return os.getenv("CRON_SECRET", "")
+
+
+def max_request_body_bytes() -> int:
+    return _as_int("MAX_REQUEST_BODY_BYTES", 65536)
+
+
+def rate_limit_max_requests() -> int:
+    return _as_int("RATE_LIMIT_MAX_REQUESTS", 120)
+
+
+def rate_limit_mutation_max_requests() -> int:
+    return _as_int("RATE_LIMIT_MUTATION_MAX_REQUESTS", 20)
+
+
+def rate_limit_window_seconds() -> int:
+    return _as_int("RATE_LIMIT_WINDOW_SECONDS", 60)

@@ -5,6 +5,8 @@ date: 2024-06-12
 access_level: deal_desk
 parties: Meridian Global Logistics Procurement and Helix Cloud Solutions
 owner: Deal Desk
+synthetic: true
+notice: SYNTHETIC DEMO - NOT REAL DATA
 ---
 
 # Email Addendum: Annual Rate Cap

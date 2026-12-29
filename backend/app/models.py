@@ -153,6 +153,13 @@ class MetaResponse(BaseModel):
     margin_floor: float
     vault_documents: int
     version: str
+    account: str = ""
+    public_mode: bool = False
+    banner: str = ""
+    results_label: str = ""
+    synthetic_note: str = ""
+    hitl_confidence_threshold: float = 0.80
+    hitl_margin_impact_threshold_usd: float = 100_000.0
 
 
 class VaultDocInfo(BaseModel):
@@ -192,6 +199,21 @@ class HealthResponse(BaseModel):
     mode: str
     provider: str
     model: str
+    banner: str = ""
+    results_label: str = ""
+    synthetic: bool = True
+    public_mode: bool = False
+    max_request_body_bytes: int = 65536
+    rate_limit: dict[str, Any] = Field(default_factory=dict)
+    nightly_reset: dict[str, Any] = Field(default_factory=dict)
+
+
+class AuditLogResponse(BaseModel):
+    entries: list[dict[str, Any]]
+    source: Literal["runtime", "seed", "empty"]
+    public_mode: bool
+    banner: str
+    total_entries: int
 
 
 class ClauseMatch(BaseModel):

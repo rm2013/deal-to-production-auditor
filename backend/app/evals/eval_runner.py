@@ -9,7 +9,12 @@ from typing import Any
 from ..agents.margin_guardrails import match_guardrails, run_guardrail
 from ..agents.rag_baseline import run_rag_baseline
 from ..agents.subq_auditor import audit_account
-from ..config import get_settings, golden_dataset_path
+from ..config import (
+    HITL_CONFIDENCE_THRESHOLD,
+    HITL_MARGIN_IMPACT_THRESHOLD_USD,
+    get_settings,
+    golden_dataset_path,
+)
 from ..corpus_loader import load_vault, total_tokens
 from ..models import DealFinding, EvalResponse, EvalResult, TraceEvent
 
@@ -165,7 +170,8 @@ def _price_drafts(drafts: list[Any]) -> list[DealFinding]:
         impact = check.impact_usd if check else None
         route = (
             "hitl_deal_desk"
-            if finding.confidence_score < 0.80 or (impact is not None and impact >= 100_000)
+            if finding.confidence_score < HITL_CONFIDENCE_THRESHOLD
+            or (impact is not None and impact >= HITL_MARGIN_IMPACT_THRESHOLD_USD)
             else "deal_summary"
         )
         priced.append(
@@ -311,8 +317,13 @@ def run_eval() -> EvalResponse:
 
 
 def main() -> None:
+    from ..banner import BANNER, RESULTS_LABEL, SYNTHETIC_NOTE
+
+    print(BANNER)
+    print(f"{RESULTS_LABEL} - {SYNTHETIC_NOTE}")
     result = run_eval()
     summary = {
+        "banner": BANNER,
         "traps": result.traps_total,
         "decoys": result.decoys_total,
         "subq": result.subq.model_dump(),

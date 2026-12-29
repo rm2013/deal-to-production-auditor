@@ -87,6 +87,32 @@ export interface Meta {
   margin_floor: number;
   vault_documents: number;
   version: string;
+  account: string;
+  public_mode: boolean;
+  banner: string;
+  results_label: string;
+  synthetic_note: string;
+  hitl_confidence_threshold: number;
+  hitl_margin_impact_threshold_usd: number;
+}
+
+export interface AuditLogEntry {
+  event_type: string;
+  timestamp: string;
+  role?: string;
+  finding_id?: string;
+  ticket_id?: string;
+  summary?: string;
+  details?: Record<string, unknown>;
+  [key: string]: unknown;
+}
+
+export interface AuditLogResponse {
+  entries: AuditLogEntry[];
+  source: "runtime" | "seed" | "empty";
+  public_mode: boolean;
+  banner: string;
+  total_entries: number;
 }
 
 export interface DealDeskTicket {
@@ -130,8 +156,11 @@ export interface BlueprintResponse {
   trace_event: TraceEvent;
 }
 
+// Same-origin by default: FastAPI serves the built frontend and the Vite dev
+// server proxies /api to http://127.0.0.1:8000 (see vite.config.ts).
+// Set VITE_API_BASE only when the API lives on another origin.
 export const API_BASE = (
-  (import.meta.env.VITE_API_BASE as string | undefined) ?? "http://localhost:8000"
+  (import.meta.env.VITE_API_BASE as string | undefined) ?? ""
 ).replace(/\/$/, "");
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -140,13 +169,14 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     response = await fetch(`${API_BASE}${path}`, {
       headers: {
         "Content-Type": "application/json",
+        Accept: "application/json",
         ...(init?.headers ?? {}),
       },
       ...init,
     });
   } catch (error) {
     throw new Error(
-      `Cannot reach the API at ${API_BASE}. Is the FastAPI backend running? (${
+      `Cannot reach the API at ${API_BASE || "this origin"}. Is the FastAPI backend running? (${
         error instanceof Error ? error.message : String(error)
       })`,
     );
@@ -182,6 +212,8 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ finding_id: findingId, role, note }),
     }),
+  tickets: (role: Role) => request<DealDeskTicket[]>(`/api/tickets?role=${encodeURIComponent(role)}`),
+  auditLog: (limit = 100) => request<AuditLogResponse>(`/api/audit-log?limit=${limit}`),
   blueprint: (role: Role, includeOpen = true) =>
     request<BlueprintResponse>("/api/export-blueprint", {
       method: "POST",

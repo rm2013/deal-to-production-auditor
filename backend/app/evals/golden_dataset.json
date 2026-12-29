@@ -466,5 +466,8 @@
         "01_msa_2026_master_services.md"
       ]
     }
-  ]
+  ],
+  "synthetic": true,
+  "banner": "SYNTHETIC DEMO - NOT REAL DATA",
+  "generated_by": "scripts/seed_data.py"
 }

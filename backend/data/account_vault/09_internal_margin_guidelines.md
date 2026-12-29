@@ -5,6 +5,8 @@ date: 2026-01-05
 access_level: deal_desk
 parties: Helix Cloud Solutions internal
 owner: Deal Desk / Finance
+synthetic: true
+notice: SYNTHETIC DEMO - NOT REAL DATA
 ---
 
 # Internal Margin Guidelines (FY2026)

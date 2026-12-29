@@ -5,6 +5,8 @@ date: 2025-02-10
 access_level: seller
 parties: Meridian Global Logistics (MGL) and Helix Cloud Solutions
 owner: Delivery
+synthetic: true
+notice: SYNTHETIC DEMO - NOT REAL DATA
 ---
 
 # Statement of Work 02 - Data Migration

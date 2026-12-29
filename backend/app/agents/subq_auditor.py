@@ -10,7 +10,13 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from ..config import estimate_cost, get_settings, golden_dataset_path
+from ..config import (
+    HITL_CONFIDENCE_THRESHOLD,
+    HITL_MARGIN_IMPACT_THRESHOLD_USD,
+    estimate_cost,
+    get_settings,
+    golden_dataset_path,
+)
 from ..corpus_loader import (
     VaultDocument,
     count_tokens,
@@ -154,7 +160,8 @@ def _mock_audit(documents: list[VaultDocument], role: Role) -> AuditResult:
         confidence = float(item["mock_subq_confidence"])
         route = (
             "hitl_deal_desk"
-            if confidence < 0.80 or check.impact_usd >= 100_000
+            if confidence < HITL_CONFIDENCE_THRESHOLD
+            or check.impact_usd >= HITL_MARGIN_IMPACT_THRESHOLD_USD
             else "deal_summary"
         )
         finding = DealFinding(

@@ -5,6 +5,8 @@ date: 2026-03-05
 access_level: deal_desk
 parties: Helix Cloud Solutions internal
 owner: Delivery / Finance
+synthetic: true
+notice: SYNTHETIC DEMO - NOT REAL DATA
 ---
 
 # SLA Breach Incident Log (2025-2026)

@@ -5,6 +5,8 @@ date: 2026-01-15
 access_level: seller
 parties: Meridian Global Logistics (MGL) and Helix Cloud Solutions
 owner: Legal / Deal Desk
+synthetic: true
+notice: SYNTHETIC DEMO - NOT REAL DATA
 ---
 
 # Master Services Agreement

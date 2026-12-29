@@ -5,6 +5,8 @@ date: 2026-02-01
 access_level: seller
 parties: Meridian Global Logistics (MGL)
 owner: MGL Security
+synthetic: true
+notice: SYNTHETIC DEMO - NOT REAL DATA
 ---
 
 # MGL Security Requirements for Vendors (v3)

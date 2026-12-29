@@ -4,10 +4,16 @@ from __future__ import annotations
 
 import threading
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
 from typing import Any
 
-from ..config import get_settings, mode_label
+from ..config import (
+    ACCOUNT_NAME,
+    HITL_CONFIDENCE_THRESHOLD,
+    HITL_MARGIN_IMPACT_THRESHOLD_USD,
+    get_settings,
+    mode_label,
+    public_mode,
+)
 from ..corpus_loader import (
     derive_access_level,
     load_vault,
@@ -25,10 +31,20 @@ from ..models import (
     TicketResponse,
     TraceEvent,
 )
+from ..runtime import (
+    add_ticket,
+    append_audit_entry,
+    read_decisions,
+    read_tickets,
+    utc_now_iso,
+    write_decision,
+)
+from ..security import PUBLIC_MODE_REVIEW_MESSAGE, PUBLIC_MODE_TICKET_MESSAGE, PublicModeError
 from .margin_guardrails import GuardrailCheck, match_guardrails, run_guardrail
 from .subq_auditor import AuditUsage, audit_account
 
 _SEVERITY_ORDER = {"critical": 0, "high": 1, "medium": 2, "low": 3}
+_VALID_STATUSES = {"pending", "approved", "rejected", "ticket_created"}
 
 _MOCK_DURATIONS = {
     "load_account_vault": 42,
@@ -41,14 +57,13 @@ _MOCK_DURATIONS = {
     "export_delivery_blueprint": 11,
 }
 
-_ACCOUNT = "Meridian Global Logistics (MGL)"
+_ACCOUNT = ACCOUNT_NAME
 
 
 @dataclass
 class _Store:
     findings: dict[str, DealFinding] = field(default_factory=dict)
     tickets: list[DealDeskTicket] = field(default_factory=list)
-    status_history: dict[str, str] = field(default_factory=dict)
     sequence: int = 0
 
 
@@ -57,7 +72,15 @@ _LOCK = threading.Lock()
 
 
 def _now() -> str:
-    return datetime.now(UTC).isoformat(timespec="seconds")
+    return utc_now_iso()
+
+
+def reset_store() -> None:
+    """Clear the in-process cache (used by tests to simulate a restart)."""
+    with _LOCK:
+        _STORE.findings.clear()
+        _STORE.tickets.clear()
+        _STORE.sequence = 0
 
 
 def _next_event_id() -> str:
@@ -79,10 +102,11 @@ def _event(
     duration_ms: int,
     summary: str,
     payload: dict[str, Any] | None = None,
+    timestamp: str | None = None,
 ) -> TraceEvent:
     return TraceEvent(
         id=_next_event_id(),
-        timestamp=_now(),
+        timestamp=timestamp or _now(),
         stage=stage,
         tool=tool,
         status=status,  # type: ignore[arg-type]
@@ -94,14 +118,17 @@ def _event(
 
 def _hitl_reason(finding: DealFinding) -> str:
     reasons: list[str] = []
-    if finding.confidence_score < 0.80:
-        reasons.append(f"confidence {finding.confidence_score:.2f} < 0.80")
+    if finding.confidence_score < HITL_CONFIDENCE_THRESHOLD:
+        reasons.append(
+            f"confidence {finding.confidence_score:.2f} < {HITL_CONFIDENCE_THRESHOLD:.2f}"
+        )
     if (
         finding.estimated_margin_impact_usd is not None
-        and finding.estimated_margin_impact_usd >= 100_000
+        and finding.estimated_margin_impact_usd >= HITL_MARGIN_IMPACT_THRESHOLD_USD
     ):
         reasons.append(
-            f"margin impact ${finding.estimated_margin_impact_usd:,.0f} >= $100,000"
+            f"margin impact ${finding.estimated_margin_impact_usd:,.0f} >= "
+            f"${HITL_MARGIN_IMPACT_THRESHOLD_USD:,.0f}"
         )
     return "; ".join(reasons) if reasons else "manual review"
 
@@ -118,11 +145,20 @@ def _visible(finding: DealFinding, role: Role) -> bool:
     return role == "deal_desk" or finding.access_level == "seller"
 
 
-def _apply_status(finding: DealFinding) -> DealFinding:
-    status = _STORE.status_history.get(finding.id)
-    if status is None:
+def _apply_status(finding: DealFinding, decisions: dict[str, dict[str, Any]]) -> DealFinding:
+    entry = decisions.get(finding.id)
+    status = entry.get("status") if isinstance(entry, dict) else None
+    if status not in _VALID_STATUSES:
         return finding
     return finding.model_copy(update={"status": status})
+
+
+def _ensure_findings() -> None:
+    """In mock mode, populate the in-process cache without making a model call."""
+    if _STORE.findings or not get_settings().mock_mode:
+        return
+    audit = audit_account(visible_documents("deal_desk"), "deal_desk")
+    _STORE.findings = {draft.finding.id: draft.finding for draft in audit.drafts}
 
 
 def _checks_for(draft_guardrail: str | None, finding: DealFinding) -> list[GuardrailCheck]:
@@ -215,7 +251,11 @@ def run_audit(role: Role) -> AuditResponse:
             confidence = finding.confidence_score
             route = (
                 "hitl_deal_desk"
-                if confidence < 0.80 or (impact is not None and impact >= 100_000)
+                if confidence < HITL_CONFIDENCE_THRESHOLD
+                or (
+                    impact is not None
+                    and impact >= HITL_MARGIN_IMPACT_THRESHOLD_USD
+                )
                 else "deal_summary"
             )
             access = derive_access_level([citation.doc_name for citation in finding.citations])
@@ -283,8 +323,8 @@ def run_audit(role: Role) -> AuditResponse:
                 ),
                 payload={
                     "thresholds": {
-                        "confidence_below": 0.80,
-                        "margin_impact_at_or_above_usd": 100_000,
+                        "confidence_below": HITL_CONFIDENCE_THRESHOLD,
+                        "margin_impact_at_or_above_usd": HITL_MARGIN_IMPACT_THRESHOLD_USD,
                     },
                     "hitl": [
                         {"finding_id": finding.id, "reason": _hitl_reason(finding)}
@@ -295,11 +335,56 @@ def run_audit(role: Role) -> AuditResponse:
             )
         )
 
+        decisions = read_decisions()
         final = sorted(
-            (_apply_status(finding) for finding in priced), key=_sort_key
+            (_apply_status(finding, decisions) for finding in priced), key=_sort_key
         )
         _STORE.findings = {finding.id: finding for finding in final}
         visible_findings = [finding for finding in final if _visible(finding, role)]
+        hidden_findings = len(final) - len(visible_findings)
+
+        if not public_mode():
+            append_audit_entry(
+                {
+                    "event_type": "audit_run",
+                    "timestamp": _now(),
+                    "role": role,
+                    "finding_ids": [finding.id for finding in visible_findings],
+                    "hidden_findings_count": hidden_findings,
+                    "mode": mode_label(usage.provider),
+                    "provider": usage.provider,
+                    "model": usage.model,
+                    "summary": (
+                        f"Full account audit as {role}: {len(visible_findings)} findings visible, "
+                        f"{hidden_findings} restricted · {usage.cache_hit_rate:.0%} cache hit · "
+                        f"${usage.estimated_cost_usd:.6f}"
+                    ),
+                    "details": {
+                        "total_tokens": usage.total_tokens,
+                        "cached_tokens": usage.cached_tokens,
+                        "cache_hit_rate": round(usage.cache_hit_rate, 4),
+                        "estimated_cost_usd": usage.estimated_cost_usd,
+                        "latency_ms": usage.latency_ms,
+                        "hitl_finding_ids": [
+                            finding.id
+                            for finding in visible_findings
+                            if finding.route == "hitl_deal_desk"
+                        ],
+                        "access_levels": {
+                            "seller": sum(
+                                1 for finding in visible_findings if finding.access_level == "seller"
+                            ),
+                            "deal_desk": sum(
+                                1
+                                for finding in visible_findings
+                                if finding.access_level == "deal_desk"
+                            ),
+                        },
+                    },
+                    "system_generated": True,
+                    "origin": "mock_session" if get_settings().mock_mode else "live",
+                }
+            )
 
         return AuditResponse(
             role=role,
@@ -307,7 +392,7 @@ def run_audit(role: Role) -> AuditResponse:
             provider=usage.provider,
             model=usage.model,
             findings=visible_findings,
-            hidden_findings_count=len(final) - len(visible_findings),
+            hidden_findings_count=hidden_findings,
             trace=trace,
             total_tokens=usage.total_tokens,
             cached_tokens=usage.cached_tokens,
@@ -320,28 +405,38 @@ def run_audit(role: Role) -> AuditResponse:
 
 def get_findings(role: Role) -> list[DealFinding]:
     with _LOCK:
+        _ensure_findings()
+        decisions = read_decisions()
         return sorted(
-            (finding for finding in _STORE.findings.values() if _visible(finding, role)),
+            (
+                _apply_status(finding, decisions)
+                for finding in _STORE.findings.values()
+                if _visible(finding, role)
+            ),
             key=_sort_key,
         )
 
 
 def _locate_visible(finding_id: str, role: Role) -> DealFinding:
+    _ensure_findings()
     finding = _STORE.findings.get(finding_id)
     if finding is None:
         raise KeyError(f"Finding not found: {finding_id}")
     if not _visible(finding, role):
         raise PermissionError(f"Finding {finding_id} is restricted for role {role}")
-    return finding
+    return _apply_status(finding, read_decisions())
 
 
 def decide(finding_id: str, action: str, role: Role) -> DecisionResponse:
+    if public_mode():
+        raise PublicModeError(PUBLIC_MODE_REVIEW_MESSAGE)
     with _LOCK:
         finding = _locate_visible(finding_id, role)
         status = "approved" if action == "approve" else "rejected"
+        timestamp = _now()
+        write_decision(finding_id, status, role, timestamp)
         updated = finding.model_copy(update={"status": status})  # type: ignore[arg-type]
         _STORE.findings[finding_id] = updated
-        _STORE.status_history[finding_id] = status
         stage = "approve_finding" if action == "approve" else "reject_finding"
         event = _event(
             stage=stage,
@@ -356,28 +451,53 @@ def decide(finding_id: str, action: str, role: Role) -> DecisionResponse:
                 "route": finding.route,
                 "margin_impact_usd": finding.estimated_margin_impact_usd,
             },
+            timestamp=timestamp,
+        )
+        append_audit_entry(
+            {
+                "event_type": "decision",
+                "timestamp": timestamp,
+                "role": role,
+                "finding_id": finding_id,
+                "action": action,
+                "status": status,
+                "route": finding.route,
+                "margin_impact_usd": finding.estimated_margin_impact_usd,
+                "summary": f"{status.title()} {finding_id} as {role}",
+                "details": {
+                    "title": finding.title,
+                    "access_level": finding.access_level,
+                    "severity": finding.severity,
+                },
+                "system_generated": False,
+                "origin": "live",
+            }
         )
         return DecisionResponse(finding=updated, trace_event=event)
 
 
 def create_ticket(finding_id: str, role: Role, note: str = "") -> TicketResponse:
+    if public_mode():
+        raise PublicModeError(PUBLIC_MODE_TICKET_MESSAGE)
     with _LOCK:
         finding = _locate_visible(finding_id, role)
+        existing = read_tickets()
+        timestamp = _now()
         ticket = DealDeskTicket(
-            id=f"DDT-2026-{len(_STORE.tickets) + 1:03d}",
+            id=f"DDT-2026-{len(existing) + 1:03d}",
             finding_id=finding.id,
             title=finding.title,
             severity=finding.severity,
             status="open",
-            created_at=_now(),
+            created_at=timestamp,
             created_by_role=role,
             note=note,
             margin_impact_usd=finding.estimated_margin_impact_usd,
         )
-        _STORE.tickets.append(ticket)
+        add_ticket(ticket.model_dump())
+        write_decision(finding_id, "ticket_created", role, timestamp)
         updated = finding.model_copy(update={"status": "ticket_created"})
         _STORE.findings[finding_id] = updated
-        _STORE.status_history[finding_id] = "ticket_created"
         event = _event(
             stage="flag_deal_desk_ticket",
             tool="flag_deal_desk_ticket",
@@ -388,8 +508,40 @@ def create_ticket(finding_id: str, role: Role, note: str = "") -> TicketResponse
                 "ticket": ticket.model_dump(),
                 "role": role,
             },
+            timestamp=timestamp,
+        )
+        append_audit_entry(
+            {
+                "event_type": "ticket",
+                "timestamp": timestamp,
+                "role": role,
+                "finding_id": finding_id,
+                "ticket_id": ticket.id,
+                "note": note,
+                "margin_impact_usd": finding.estimated_margin_impact_usd,
+                "summary": f"Created {ticket.id} for {finding_id} as {role}",
+                "details": ticket.model_dump(),
+                "system_generated": False,
+                "origin": "live",
+            }
         )
         return TicketResponse(ticket=ticket, finding=updated, trace_event=event)
+
+
+def list_tickets(role: Role) -> list[DealDeskTicket]:
+    with _LOCK:
+        _ensure_findings()
+        tickets: list[DealDeskTicket] = []
+        for raw in read_tickets():
+            try:
+                ticket = DealDeskTicket.model_validate(raw)
+            except Exception:  # noqa: BLE001 - ignore malformed persisted rows
+                continue
+            finding = _STORE.findings.get(ticket.finding_id)
+            if finding is not None and not _visible(finding, role):
+                continue
+            tickets.append(ticket)
+        return sorted(tickets, key=lambda ticket: (ticket.created_at, ticket.id))
 
 
 def _blueprint_markdown(
@@ -403,6 +555,8 @@ def _blueprint_markdown(
     mode = mode_label()
     lines = [
         f"# Delivery Handoff Blueprint - {_ACCOUNT}",
+        "",
+        "**SYNTHETIC DEMO - NOT REAL DATA.** All documents, companies and figures are fictional.",
         "",
         f"**Generated:** {_now()}  ",
         f"**Prepared by role:** `{role}`  ",
@@ -507,8 +661,12 @@ def _blueprint_markdown(
 
 def export_blueprint(role: Role, include_open: bool = True) -> BlueprintResponse:
     with _LOCK:
+        _ensure_findings()
+        decisions = read_decisions()
         visible = [
-            finding for finding in _STORE.findings.values() if _visible(finding, role)
+            _apply_status(finding, decisions)
+            for finding in _STORE.findings.values()
+            if _visible(finding, role)
         ]
         approved = sorted(
             (finding for finding in visible if finding.status == "approved"), key=_sort_key
@@ -522,7 +680,14 @@ def export_blueprint(role: Role, include_open: bool = True) -> BlueprintResponse
             key=_sort_key,
         ) if include_open else []
         visible_ids = {finding.id for finding in visible}
-        tickets = [ticket for ticket in _STORE.tickets if ticket.finding_id in visible_ids]
+        tickets: list[DealDeskTicket] = []
+        for raw in read_tickets():
+            try:
+                ticket = DealDeskTicket.model_validate(raw)
+            except Exception:  # noqa: BLE001 - ignore malformed persisted rows
+                continue
+            if ticket.finding_id in visible_ids:
+                tickets.append(ticket)
         ready = bool(approved)
         markdown = _blueprint_markdown(role, approved, open_items, tickets, ready)
         json_payload = {
@@ -530,6 +695,8 @@ def export_blueprint(role: Role, include_open: bool = True) -> BlueprintResponse
             "generated_at": _now(),
             "role": role,
             "mode": mode_label(),
+            "synthetic": True,
+            "banner": "SYNTHETIC DEMO - NOT REAL DATA",
             "ready_for_handoff": ready,
             "approved_findings": [finding.model_dump() for finding in approved],
             "open_findings": [finding.model_dump() for finding in open_items],
@@ -572,4 +739,25 @@ def export_blueprint(role: Role, include_open: bool = True) -> BlueprintResponse
                 "role": role,
             },
         )
+        if not public_mode():
+            append_audit_entry(
+                {
+                    "event_type": "blueprint_export",
+                    "timestamp": event.timestamp,
+                    "role": role,
+                    "summary": (
+                        f"Exported blueprint with {len(approved)} approved findings and "
+                        f"{len(open_items)} open items"
+                    ),
+                    "details": {
+                        "approved_count": len(approved),
+                        "open_count": len(open_items),
+                        "tickets": len(tickets),
+                        "ready_for_handoff": ready,
+                        "approved_finding_ids": [finding.id for finding in approved],
+                    },
+                    "system_generated": True,
+                    "origin": "live",
+                }
+            )
         return BlueprintResponse(blueprint=blueprint, trace_event=event)

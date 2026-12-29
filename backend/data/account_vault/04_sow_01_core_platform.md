@@ -5,6 +5,8 @@ date: 2024-03-01
 access_level: seller
 parties: Meridian Global Logistics (MGL) and Helix Cloud Solutions
 owner: Delivery
+synthetic: true
+notice: SYNTHETIC DEMO - NOT REAL DATA
 ---
 
 # Statement of Work 01 - Core Platform

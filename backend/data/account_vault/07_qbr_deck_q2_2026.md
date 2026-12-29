@@ -5,6 +5,8 @@ date: 2026-06-30
 access_level: seller
 parties: Meridian Global Logistics (MGL) and Helix Cloud Solutions
 owner: Account Team
+synthetic: true
+notice: SYNTHETIC DEMO - NOT REAL DATA
 ---
 
 # Quarterly Business Review - Q2 2026

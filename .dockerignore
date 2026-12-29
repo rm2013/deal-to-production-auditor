@@ -1,0 +1,14 @@
+.git
+.venv
+.vercel
+__pycache__
+*.pyc
+.env
+backend/.env
+frontend/.env
+frontend/node_modules
+frontend/dist
+public
+.pytest_cache
+backend/.ruff_cache
+backend/data/runtime

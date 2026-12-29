@@ -5,6 +5,8 @@ date: 2025-05-20
 access_level: seller
 parties: Meridian Global Logistics (MGL) and Helix Cloud Solutions
 owner: Delivery
+synthetic: true
+notice: SYNTHETIC DEMO - NOT REAL DATA
 ---
 
 # Postmortem - VPC Onboarding Delay

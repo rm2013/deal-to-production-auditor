@@ -5,6 +5,8 @@ date: 2024-01-01
 access_level: deal_desk
 parties: Helix Cloud Solutions internal
 owner: Deal Desk
+synthetic: true
+notice: SYNTHETIC DEMO - NOT REAL DATA
 ---
 
 # Helix Cloud Solutions - 2024 Rate Card (Legacy)

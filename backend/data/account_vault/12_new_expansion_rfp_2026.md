@@ -5,6 +5,8 @@ date: 2026-08-01
 access_level: seller
 parties: Meridian Global Logistics (MGL)
 owner: Procurement
+synthetic: true
+notice: SYNTHETIC DEMO - NOT REAL DATA
 ---
 
 # Request for Proposal - Platform Expansion

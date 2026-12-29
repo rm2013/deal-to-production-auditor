@@ -8,15 +8,9 @@ import type {
   Severity,
 } from "../api";
 import { formatCurrency } from "../format";
+import type { FindingFilter, FindingKpis as Kpis } from "../logic";
 
-export type FindingFilter = "all" | "summary" | "hitl";
-
-interface Kpis {
-  marginAtRisk: number;
-  deliveryTraps: number;
-  hitlPending: number;
-  approved: number;
-}
+export type { FindingFilter };
 
 interface FindingsPaneProps {
   findings: DealFinding[];
@@ -26,6 +20,7 @@ interface FindingsPaneProps {
   filter: FindingFilter;
   hiddenCount: number;
   busyId: string | null;
+  readOnly: boolean;
   onFilterChange: (filter: FindingFilter) => void;
   onDecision: (id: string, action: "approve" | "reject") => void;
   onTicket: (id: string) => void;
@@ -74,6 +69,7 @@ export default function FindingsPane({
   filter,
   hiddenCount,
   busyId,
+  readOnly,
   onFilterChange,
   onDecision,
   onTicket,
@@ -183,6 +179,7 @@ export default function FindingsPane({
             key={finding.id}
             finding={finding}
             busy={busyId === finding.id}
+            readOnly={readOnly}
             onDecision={onDecision}
             onTicket={onTicket}
           />
@@ -223,11 +220,13 @@ function KpiCard({
 function FindingCard({
   finding,
   busy,
+  readOnly,
   onDecision,
   onTicket,
 }: {
   finding: DealFinding;
   busy: boolean;
+  readOnly: boolean;
   onDecision: (id: string, action: "approve" | "reject") => void;
   onTicket: (id: string) => void;
 }) {
@@ -279,14 +278,14 @@ function FindingCard({
           <>
             <ActionButton
               tone="approve"
-              disabled={busy}
+              disabled={busy || readOnly}
               onClick={() => onDecision(finding.id, "approve")}
             >
               {isHitl ? "Approve" : "Approve for handoff"}
             </ActionButton>
             <ActionButton
               tone="reject"
-              disabled={busy}
+              disabled={busy || readOnly}
               onClick={() => onDecision(finding.id, "reject")}
             >
               Reject
@@ -294,11 +293,16 @@ function FindingCard({
             {isHitl && (
               <ActionButton
                 tone="ticket"
-                disabled={busy}
+                disabled={busy || readOnly}
                 onClick={() => onTicket(finding.id)}
               >
                 Flag Deal Desk ticket
               </ActionButton>
+            )}
+            {readOnly && (
+              <span className="text-[10px] text-amber-300/80">
+                Public read-only demo: review actions are disabled.
+              </span>
             )}
           </>
         )}
