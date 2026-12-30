@@ -357,6 +357,7 @@ PUBLIC_FILES: dict[str, tuple[str, str]] = {
     "/robots.txt": ("robots.txt", "text/plain; charset=utf-8"),
     "/sitemap.xml": ("sitemap.xml", "application/xml; charset=utf-8"),
     "/favicon.svg": ("favicon.svg", "image/svg+xml"),
+    "/og-image.png": ("og-image.png", "image/png"),
 }
 
 
@@ -383,6 +384,11 @@ def sitemap_xml():
 @app.get("/favicon.svg", include_in_schema=False)
 def favicon_svg():
     return _public_file("/favicon.svg")
+
+
+@app.get("/og-image.png", include_in_schema=False)
+def og_image_png():
+    return _public_file("/og-image.png")
 
 
 def _frontend_base() -> Path | None:

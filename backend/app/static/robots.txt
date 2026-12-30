@@ -1,3 +1,3 @@
 User-agent: *
 Allow: /
-Sitemap: https://deal-to-production-auditor.vercel.app/sitemap.xml
+Sitemap: https://deal-auditor.ssc-i.com/sitemap.xml

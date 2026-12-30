@@ -63,18 +63,29 @@ def test_frontend_has_social_metadata_favicon_noscript_and_synthetic_banner():
     html = (ROOT / "frontend" / "index.html").read_text(encoding="utf-8")
     for needle in [
         'rel="canonical"',
+        'href="https://deal-auditor.ssc-i.com/"',
         'property="og:title"',
         'property="og:description"',
+        'content="https://deal-auditor.ssc-i.com/og-image.png"',
         'name="twitter:card"',
+        'name="twitter:image"',
         'rel="icon"',
         "<noscript>",
         "SYNTHETIC DEMO - NOT REAL DATA",
         "Deal-to-Production Revenue &amp; Scope Auditor",
     ]:
         assert needle in html
-    assert (ROOT / "backend" / "app" / "static" / "favicon.svg").exists()
-    assert (ROOT / "backend" / "app" / "static" / "robots.txt").exists()
-    assert (ROOT / "backend" / "app" / "static" / "sitemap.xml").exists()
+    static_dir = ROOT / "backend" / "app" / "static"
+    assert (static_dir / "favicon.svg").exists()
+    assert (static_dir / "robots.txt").exists()
+    assert (static_dir / "sitemap.xml").exists()
+    assert (static_dir / "og-image.png").exists()
+    assert "https://deal-auditor.ssc-i.com/sitemap.xml" in (
+        static_dir / "robots.txt"
+    ).read_text(encoding="utf-8")
+    assert "https://deal-auditor.ssc-i.com/" in (
+        static_dir / "sitemap.xml"
+    ).read_text(encoding="utf-8")
 
 
 def test_frontend_api_client_defaults_to_same_origin_and_vite_proxies_api():

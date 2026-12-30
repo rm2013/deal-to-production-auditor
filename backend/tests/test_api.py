@@ -345,6 +345,12 @@ def test_static_metadata_files_are_served(client):
     assert favicon.status_code == 200
     assert "image/svg+xml" in favicon.headers["content-type"]
     assert "<svg" in favicon.text
+    og_image = client.get("/og-image.png")
+    assert og_image.status_code == 200
+    assert og_image.headers["content-type"] == "image/png"
+    assert og_image.content.startswith(b"\x89PNG")
+    assert "deal-auditor.ssc-i.com" in robots.text
+    assert "https://deal-auditor.ssc-i.com/" in sitemap.text
 
 
 def test_built_frontend_is_served_with_spa_fallback(client, tmp_path, monkeypatch):

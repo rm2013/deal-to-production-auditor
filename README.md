@@ -67,7 +67,7 @@ CRON_SECRET=<a long random value; required for the nightly reset>
 
 Vercel deployments automatically run in **public read-only mode**: visitor approve/reject/ticket actions return HTTP 403 and do not change shared state. Rate limits (`120` API requests / `20` mutations per 60 seconds), a `64 KiB` request-body limit and security headers apply by default. The `vercel.json` cron calls `/api/internal/nightly-reset` at `03:00 UTC` with `Authorization: Bearer $CRON_SECRET` to clear ephemeral `/tmp` state.
 3. Deploy with `vercel --prod`, or let the GitHub integration deploy `main`.
-4. Verify `https://<your-project>.vercel.app/api/health` and `https://<your-project>.vercel.app/`.
+4. Verify `https://deal-auditor.ssc-i.com/api/health` and `https://deal-auditor.ssc-i.com/` (the canonical URL, Open Graph image and sitemap reference `deal-auditor.ssc-i.com`).
 
 The committed `backend/data/audit_seed.jsonl` ships the read-only seeded audit baseline. Vercel functions have an ephemeral filesystem: decisions, tickets and audit events under `/tmp` are lost on cold starts, and live mutations are disabled in public mode. Use Docker or a container host when persistent session state is required.
 
@@ -161,7 +161,7 @@ deal-to-production-auditor/
 │   │   ├── runtime.py               # file-backed decisions, tickets, audit log, nightly reset
 │   │   ├── security.py              # headers, public mode, rate limiter, body limit
 │   │   ├── banner.py                # shared synthetic-data labels
-│   │   ├── static/                  # favicon.svg, robots.txt, sitemap.xml
+│   │   ├── static/                  # favicon.svg, og-image.png, robots.txt, sitemap.xml
 │   │   ├── agents/
 │   │   │   ├── orchestrator.py      # tool coordination, guardrails, HITL, persistence, exports
 │   │   │   ├── subq_auditor.py      # SubQ full-context auditor + cache metadata
@@ -414,55 +414,55 @@ Vault check OK: 14 generated files match backend/data/SHA256SUMS (aggregate 250c
     from starlette.testclient import TestClient as TestClient  # noqa
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-61 passed, 1 warning in 0.70s
+61 passed, 1 warning in 1.57s
 node --test frontend/src/logic.test.js
 TAP version 13
 # Subtest: HITL routing triggers below 0.80 confidence
 ok 1 - HITL routing triggers below 0.80 confidence
   ---
-  duration_ms: 2.731872
+  duration_ms: 9.089867
   type: 'test'
   ...
 # Subtest: HITL routing triggers at or above $100,000 margin impact
 ok 2 - HITL routing triggers at or above $100,000 margin impact
   ---
-  duration_ms: 0.441008
+  duration_ms: 0.84452
   type: 'test'
   ...
 # Subtest: hitlReason names every triggered threshold
 ok 3 - hitlReason names every triggered threshold
   ---
-  duration_ms: 23.024728
+  duration_ms: 34.610427
   type: 'test'
   ...
 # Subtest: filterFindings and countByFilter split routes
 ok 4 - filterFindings and countByFilter split routes
   ---
-  duration_ms: 2.234213
+  duration_ms: 3.84566
   type: 'test'
   ...
 # Subtest: summarizeKpis matches the seller-view demo figures
 ok 5 - summarizeKpis matches the seller-view demo figures
   ---
-  duration_ms: 0.612767
+  duration_ms: 1.197279
   type: 'test'
   ...
 # Subtest: public mode is read from meta.public_mode only
 ok 6 - public mode is read from meta.public_mode only
   ---
-  duration_ms: 0.236168
+  duration_ms: 0.475167
   type: 'test'
   ...
 # Subtest: blueprint is handoff-ready only when at least one finding is approved
 ok 7 - blueprint is handoff-ready only when at least one finding is approved
   ---
-  duration_ms: 0.330896
+  duration_ms: 0.580033
   type: 'test'
   ...
 # Subtest: audit log source labels describe the fallback order
 ok 8 - audit log source labels describe the fallback order
   ---
-  duration_ms: 0.199298
+  duration_ms: 0.410186
   type: 'test'
   ...
 1..8
@@ -473,7 +473,7 @@ ok 8 - audit log source labels describe the fallback order
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 263.526038
+# duration_ms 881.91894
 ```
 
 ### `make eval`
